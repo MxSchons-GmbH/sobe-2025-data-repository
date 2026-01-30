@@ -519,6 +519,140 @@
         "recording",
         "organism-specific"
       ]
+    },
+    {
+      "id": "gpu-memory-compact",
+      "title": "GPU Memory vs Brain Emulation (Compact)",
+      "description": "Historical single GPU memory capacity compared to brain emulation requirements. Compact version for 1-pager layouts.",
+      "filename": "gpu-memory-brain-emulation-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "technology",
+        "compute",
+        "emulation",
+        "compact"
+      ],
+      "dataSource": {
+        "name": "dbgpu",
+        "url": "https://github.com/painebenjamin/dbgpu"
+      }
+    },
+    {
+      "id": "emulation-compute-time-based-compact",
+      "title": "Emulation Compute Requirements (Compact)",
+      "description": "Computational requirements for time-based neural emulation. Compact version for 1-pager layouts.",
+      "filename": "brain-emulation-compute-time-based-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "emulation",
+        "compute",
+        "compact"
+      ]
+    },
+    {
+      "id": "emulation-storage-compact",
+      "title": "Emulation Storage Requirements (Compact)",
+      "description": "Storage requirements for brain emulation across organisms. Compact version for 1-pager layouts.",
+      "filename": "brain-emulation-storage-requirements-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "emulation",
+        "storage",
+        "compact"
+      ]
+    },
+    {
+      "id": "compute-compact",
+      "title": "AI Compute vs Brain Emulation (Compact)",
+      "description": "AI model inference compute compared to brain emulation requirements. Compact version for 1-pager layouts.",
+      "filename": "compute-hardware-trends-brain-emulation-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "technology",
+        "compute",
+        "emulation",
+        "compact"
+      ],
+      "dataSource": {
+        "name": "Epoch AI",
+        "url": "https://epochai.org/data"
+      }
+    },
+    {
+      "id": "hardware-scaling-compact",
+      "title": "Hardware Scaling Trends (Compact)",
+      "description": "Historical scaling trends for hardware FLOPS, DRAM bandwidth, and interconnect bandwidth. Compact version for 1-pager layouts.",
+      "filename": "gpu-memory-interconnect-scaling-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "technology",
+        "compute",
+        "compact"
+      ]
+    },
+    {
+      "id": "budget-categories-compact",
+      "title": "Budget Distributions by Category (Compact)",
+      "description": "Budget distributions by category for brain and non-brain megaprojects. Compact version for 1-pager layouts.",
+      "filename": "brain-initiatives-budget-categories-bars-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "initiatives",
+        "funding",
+        "compact"
+      ]
+    },
+    {
+      "id": "funding-compact",
+      "title": "Brain vs Megaproject Funding (Compact)",
+      "description": "Comparison of neuroscience and major megaproject funding levels. Compact version for 1-pager layouts.",
+      "filename": "megaproject-funding-brain-vs-other-comparison-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "funding",
+        "initiatives",
+        "compact"
+      ]
+    },
+    {
+      "id": "tissue-scanning-compact",
+      "title": "Brain Tissue Scanning Progress (Compact)",
+      "description": "Progress in brain tissue scanning showing volume imaged over time. Compact version for 1-pager layouts.",
+      "filename": "connectomics-tissue-scanning-progress-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "connectomics",
+        "imaging",
+        "compact"
+      ],
+      "dataSource": {
+        "name": "Bosch et al.",
+        "url": "https://github.com/cboschp/wtlandscape_mbc"
+      }
     }
   ],
   "organisms": [
@@ -607,6 +741,10 @@
     {
       "id": "anatomy",
       "label": "Anatomy"
+    },
+    {
+      "id": "compact",
+      "label": "Compact"
     }
   ],
   "license": {

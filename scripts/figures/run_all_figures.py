@@ -33,7 +33,8 @@ from style import (
     SPECIES_NEURONS, plot_species_hlines, plot_reference_hlines,
     EXTENDED_CATEGORICAL, HARDWARE_COLORS,
     place_legend, scale_fontsize, get_categorical_palette,
-    FONT_SIZES, REFERENCE_LINE_STYLE
+    FONT_SIZES, REFERENCE_LINE_STYLE,
+    apply_compact_style, get_compact_figsize, apply_compact_margins, COMPACT
 )
 from paths import (
     DATA_DIR, DATA_FILES, OUTPUT_FIGURES,
@@ -2652,6 +2653,639 @@ def generate_compute_storage_parallel():
 
     save_figure(fig, 'compute-storage-trends-parallel')
     plt.close()
+
+# =============================================================================
+# COMPACT FIGURES (P1 - High Priority)
+# =============================================================================
+# Compact versions optimized for 1-pager layouts (~4.5" print width)
+
+@figure("gpu-memory-brain-emulation-compact", "GPU memory vs brain emulation (compact)")
+def generate_gpu_memory_compact():
+    """
+    Compact version of GPU memory vs brain emulation requirements.
+
+    Optimized for 1-pager layout (~4.5" × 3").
+    Changes from full version:
+    - Smaller figure size with larger relative fonts
+    - Legend inside plot (upper-left)
+    - Key organism reference lines only
+    - Tighter axis range
+    """
+    from dbgpu import GPUDatabase
+    from matplotlib.ticker import FuncFormatter, LogLocator
+
+    apply_compact_style()
+
+    # Load GPU database
+    db = GPUDatabase.default()
+    gpu_df = db.dataframe.copy()
+
+    # Filter to GPUs with valid memory and release date
+    gpu_df = gpu_df[gpu_df['memory_size_gb'].notna() & gpu_df['release_date'].notna()].copy()
+    gpu_df['year'] = pd.to_datetime(gpu_df['release_date']).dt.year
+
+    # Filter to flagship GPUs
+    flagship_patterns = [
+        'Server', 'Tesla', 'Quadro', 'Data Center',
+        'GeForce RTX', 'GeForce GTX',
+        'Radeon Instinct', 'Radeon Pro', 'Radeon RX',
+        'Data Center GPU',
+    ]
+
+    def is_flagship(row):
+        gen = str(row.get('generation', ''))
+        name = str(row.get('name', ''))
+        for pattern in flagship_patterns:
+            if pattern in gen or pattern in name:
+                return True
+        return False
+
+    gpu_df['is_flagship'] = gpu_df.apply(is_flagship, axis=1)
+    flagship_df = gpu_df[gpu_df['is_flagship']].copy()
+    flagship_df['memory_bytes'] = flagship_df['memory_size_gb'] * 1e9
+
+    # Get storage requirements
+    species_storage_tb = get_storage_requirements()
+    species_storage_bytes = {k: v * 1e12 for k, v in species_storage_tb.items()}
+
+    # Compact figure
+    fig, ax = plt.subplots(figsize=get_compact_figsize('tall'))
+
+    # Plot with smaller markers
+    manufacturers = flagship_df['manufacturer'].unique()
+    mfr_colors = {'NVIDIA': TEAL, 'AMD': GOLD, 'Intel': PURPLE, 'ATI': GOLD}
+
+    for mfr in manufacturers:
+        if mfr in mfr_colors:
+            mfr_df = flagship_df[flagship_df['manufacturer'] == mfr]
+            ax.scatter(
+                mfr_df['year'], mfr_df['memory_bytes'],
+                label=mfr, color=mfr_colors[mfr], s=COMPACT['scatter_size'], alpha=0.6
+            )
+
+    # Add organism reference lines - compact style with golden dashed lines
+    ref_style = COMPACT['reference_line']
+    # Select key organisms for compact view
+    compact_species = {
+        'C. elegans': species_storage_bytes.get('C. elegans', 2.6e5),
+        'Fly': species_storage_bytes.get('Drosophila', 6.54e8),
+        'Mouse': species_storage_bytes.get('Mouse', 1.63e12),
+        'Human': species_storage_bytes.get('Human', 2.05e15),
+    }
+
+    for name, val in compact_species.items():
+        ax.axhline(y=val, linestyle='--', color=GOLD, lw=1.5, alpha=0.7)
+        ax.text(
+            2031, val * 1.15, f' {name}',
+            va='bottom', fontsize=ref_style['label_fontsize'],
+            fontweight='bold', color=COLORS['text'], clip_on=False
+        )
+
+    ax.set_yscale('log')
+    ax.set_xlim(1995, 2030)
+    ax.set_ylim(1e7, 1e17)
+
+    def bytes_formatter(x, pos):
+        if x >= 1e15:
+            return f'{x/1e15:.0f} PB'
+        elif x >= 1e12:
+            return f'{x/1e12:.0f} TB'
+        elif x >= 1e9:
+            return f'{x/1e9:.0f} GB'
+        elif x >= 1e6:
+            return f'{x/1e6:.0f} MB'
+        else:
+            return f'{x:.0f} B'
+
+    ax.yaxis.set_major_formatter(FuncFormatter(bytes_formatter))
+    ax.yaxis.set_major_locator(LogLocator(base=10, numticks=11))
+
+    ax.set_ylabel('Single GPU Memory', fontsize=COMPACT['font_sizes']['axis_title'])
+    ax.set_xlabel(None)
+    ax.set_title('GPU Memory vs Brain Emulation', fontsize=COMPACT['font_sizes']['title'], fontweight='bold')
+    ax.set_xticks([2000, 2010, 2020, 2030])
+
+    # Legend inside plot
+    ax.legend(frameon=True, loc='upper left', fontsize=COMPACT['font_sizes']['legend'],
+              borderpad=0.3, labelspacing=0.3)
+
+    ax.grid(False)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    apply_compact_margins(fig)
+    save_figure(fig, 'gpu-memory-brain-emulation-compact',
+                credit='Data: dbgpu (github.com/painebenjamin/dbgpu)',
+                attribution_x=1.0)
+    plt.close()
+    apply_style()
+
+
+@figure("brain-emulation-compute-time-based-compact", "Emulation compute requirements (compact)")
+def generate_compute_time_compact():
+    """
+    Compact version of time-based emulation compute requirements.
+
+    Optimized for 1-pager layout (~4.5" × 2.5").
+    """
+    apply_compact_style()
+
+    categories_organisms = ['C. elegans', 'Fly', 'Mouse', 'Human']
+    categories_full = categories_organisms + ['H100', 'xAI Colossus']
+    x_pos_full = np.arange(len(categories_full))
+    x_pos_org = np.arange(len(categories_organisms))
+
+    # Time-based compute
+    compute_mids = np.array([1.87e9, 3.76e12, 8.88e15, 1.12e19])
+    compute_errs = np.array([8.25e8, 1.05e12, 2.13e15, 2.7e18])
+    ref_compute = [np.nan, np.nan, np.nan, np.nan, 1E+15, 1E+20]
+
+    fig, ax = plt.subplots(figsize=get_compact_figsize('landscape'))
+    ax.bar(x_pos_org, compute_mids, yerr=compute_errs, alpha=0.85, color=GOLD,
+           capsize=3, label='Organisms', edgecolor=COLORS['text'],
+           error_kw={'ecolor': COLORS['text'], 'capthick': 1, 'markeredgecolor': COLORS['text']})
+    ax.bar(x_pos_full, ref_compute, alpha=0.7, color=COLORS['caption'],
+           label='Reference', edgecolor=COLORS['text'])
+    ax.set_yscale('log')
+    ax.set_xticks(x_pos_full)
+    ax.set_xticklabels(categories_full, rotation=30, ha='right', fontsize=COMPACT['font_sizes']['tick'])
+    ax.set_ylabel('Compute (FLOP/s)', fontsize=COMPACT['font_sizes']['axis_title'])
+    ax.set_title('Emulation Compute (Time-Based)', fontsize=COMPACT['font_sizes']['title'], fontweight='bold')
+    ax.legend(frameon=True, loc='upper left', fontsize=COMPACT['font_sizes']['legend'])
+    ax.set_ylim(1e8, 1e21)
+
+    ax.grid(False)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    apply_compact_margins(fig)
+    save_figure(fig, 'brain-emulation-compute-time-based-compact', attribution_x=1.0)
+    plt.close()
+    apply_style()
+
+
+@figure("brain-emulation-storage-requirements-compact", "Emulation storage requirements (compact)")
+def generate_storage_compact():
+    """
+    Compact version of emulation storage requirements.
+
+    Optimized for 1-pager layout (~4.5" × 2.5").
+    """
+    apply_compact_style()
+
+    categories_organisms = ['C. elegans', 'Fly', 'Mouse', 'Human']
+    categories_full = categories_organisms + ['H100', 'xAI Colossus']
+    x_pos_full = np.arange(len(categories_full))
+    x_pos_org = np.arange(len(categories_organisms))
+
+    # Storage
+    storage_mids = np.array([2.6e5, 6.54e8, 1.63e12, 2.05e15])
+    storage_errs = np.array([9.4e4, 2.21e8, 5.45e11, 6.85e14])
+    ref_storage = [np.nan, np.nan, np.nan, np.nan, 8E+10, 1E+16]
+
+    fig, ax = plt.subplots(figsize=get_compact_figsize('landscape'))
+    ax.bar(x_pos_org, storage_mids, yerr=storage_errs, alpha=0.85, color=TEAL,
+           capsize=3, label='Organisms', edgecolor=COLORS['text'],
+           error_kw={'ecolor': COLORS['text'], 'capthick': 1, 'markeredgecolor': COLORS['text']})
+    ax.bar(x_pos_full, ref_storage, alpha=0.7, color=COLORS['caption'],
+           label='Reference', edgecolor=COLORS['text'])
+    ax.set_yscale('log')
+    ax.set_xticks(x_pos_full)
+    ax.set_xticklabels(categories_full, rotation=30, ha='right', fontsize=COMPACT['font_sizes']['tick'])
+    ax.set_ylabel('Storage (Bytes)', fontsize=COMPACT['font_sizes']['axis_title'])
+    ax.set_title('Emulation Storage Requirements', fontsize=COMPACT['font_sizes']['title'], fontweight='bold')
+    ax.legend(frameon=True, loc='upper left', fontsize=COMPACT['font_sizes']['legend'])
+    ax.set_ylim(1e5, 1e17)
+
+    ax.grid(False)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    apply_compact_margins(fig)
+    save_figure(fig, 'brain-emulation-storage-requirements-compact', attribution_x=1.0)
+    plt.close()
+    apply_style()
+
+
+@figure("compute-hardware-trends-brain-emulation-compact", "AI compute vs brain emulation (compact)")
+def generate_compute_compact():
+    """
+    Compact version of AI inference compute vs brain emulation requirements.
+
+    Optimized for 1-pager layout (~4.5" × 3").
+    Changes from full version:
+    - Smaller figure with larger relative fonts
+    - Simplified domain legend (fewer categories)
+    - Key organism reference lines only
+    """
+    from matplotlib.ticker import FuncFormatter, FixedLocator
+
+    apply_compact_style()
+
+    # Load Epoch AI data
+    epoch_df = pd.read_csv(DATA_FILES["epoch_ai_models"])
+    epoch_df = epoch_df[epoch_df['Parameters'].notna()].copy()
+    epoch_df = epoch_df[epoch_df['Publication date'].notna()].copy()
+    epoch_df['date'] = pd.to_datetime(epoch_df['Publication date'], errors='coerce')
+    epoch_df = epoch_df[epoch_df['date'].notna()].copy()
+    epoch_df = epoch_df[epoch_df['date'].dt.year >= 2000].copy()
+    epoch_df['inference_pflop'] = (2 * epoch_df['Parameters']) / 1e15
+
+    # Simplify domains to fewer categories for compact view
+    def simplify_domain(domain):
+        if pd.isna(domain):
+            return 'Other'
+        domain = str(domain).lower()
+        if 'language' in domain:
+            return 'Language'
+        elif 'vision' in domain or 'image' in domain:
+            return 'Vision'
+        elif 'multimodal' in domain:
+            return 'Multimodal'
+        else:
+            return 'Other'
+
+    epoch_df['domain_simple'] = epoch_df['Domain'].apply(simplify_domain)
+
+    # Get compute requirements
+    species_pf = get_compute_requirements()
+
+    fig, ax = plt.subplots(figsize=get_compact_figsize('tall'))
+
+    # Plot with fewer domain categories
+    domain_order = ['Language', 'Vision', 'Multimodal', 'Other']
+    sns.scatterplot(
+        data=epoch_df, x='date', y='inference_pflop',
+        hue='domain_simple', hue_order=domain_order,
+        palette=EXTENDED_CATEGORICAL[:4], s=COMPACT['scatter_size'], alpha=0.6, ax=ax
+    )
+
+    # Add organism reference lines - compact style
+    ref_style = COMPACT['reference_line']
+    compact_species = {
+        'C. elegans': species_pf.get('C. elegans'),
+        'Fly': species_pf.get('Drosophila'),
+        'Mouse': species_pf.get('Mouse'),
+        'Human': species_pf.get('Human'),
+    }
+
+    label_year = dt.datetime(year=2031, month=1, day=1)
+    for name, val in compact_species.items():
+        if val is not None:
+            ax.axhline(y=val, linestyle='--', color=GOLD, lw=1.5, alpha=0.7)
+            ax.text(
+                label_year, val * 1.15, f' {name}',
+                va='bottom', fontsize=ref_style['label_fontsize'],
+                fontweight='bold', color=COLORS['text'], clip_on=False
+            )
+
+    ax.set_yscale('log')
+    ax.set_xlim(dt.datetime(2000, 1, 1), dt.datetime(2030, 1, 1))
+    ax.set_ylim(1e-12, 1e6)
+
+    def pflops_formatter(x, pos):
+        flops = x * 1e15
+        if flops >= 1e21:
+            return f'{flops/1e21:.0f} ZFLOP'
+        elif flops >= 1e18:
+            return f'{flops/1e18:.0f} EFLOP'
+        elif flops >= 1e15:
+            return f'{flops/1e15:.0f} PFLOP'
+        elif flops >= 1e12:
+            return f'{flops/1e12:.0f} TFLOP'
+        elif flops >= 1e9:
+            return f'{flops/1e9:.0f} GFLOP'
+        elif flops >= 1e6:
+            return f'{flops/1e6:.0f} MFLOP'
+        elif flops >= 1e3:
+            return f'{flops/1e3:.0f} KFLOP'
+        else:
+            return f'{flops:.0f} FLOP'
+
+    ax.yaxis.set_major_formatter(FuncFormatter(pflops_formatter))
+    ax.yaxis.set_major_locator(FixedLocator([1e-12, 1e-9, 1e-6, 1e-3, 1, 1e3, 1e6]))
+
+    ax.set_xlabel(None)
+    ax.set_ylabel('Inference Compute', fontsize=COMPACT['font_sizes']['axis_title'])
+    ax.set_title('AI Model Inference vs Brain Emulation', fontsize=COMPACT['font_sizes']['title'], fontweight='bold')
+
+    # Legend inside plot
+    legend = ax.legend(frameon=True, loc='upper left', fontsize=COMPACT['font_sizes']['legend'],
+                       borderpad=0.3, labelspacing=0.3, title='Domain')
+    legend.get_title().set_fontsize(COMPACT['font_sizes']['legend'])
+
+    ax.grid(False)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    apply_compact_margins(fig)
+    save_figure(fig, 'compute-hardware-trends-brain-emulation-compact',
+                credit='Data: Epoch AI (epochai.org)',
+                attribution_x=1.0)
+    plt.close()
+    apply_style()
+
+
+@figure("gpu-memory-interconnect-scaling-compact", "Hardware scaling trends (compact)")
+def generate_hardware_scaling_compact():
+    """
+    Compact version of hardware FLOPS and bandwidth scaling.
+
+    Optimized for 1-pager layout (~4.5" × 3").
+    Changes from full version:
+    - Smaller figure
+    - Fewer annotations
+    - Legend as text inside plot
+    """
+    from scipy import stats
+
+    apply_compact_style()
+
+    # Data for hardware scaling
+    hw_flops = {
+        'name': ['Pentium 4', 'GTX 580', 'K40', 'KNL', 'TPUv3', 'A100', 'H100', 'Gaudi 2', 'B200'],
+        'year': [2005, 2010, 2014, 2016, 2018, 2020, 2022, 2022, 2024],
+        'value': [90, 6000, 15000, 22000, 420000, 1250000, 2000000, 1100000, 4500000]
+    }
+    dram_bw = {
+        'name': ['GDDR4', 'GDDR5', 'HBM', 'HBM 2', 'HBM 3', 'HBM3E'],
+        'year': [2007, 2010, 2015, 2018, 2021, 2024],
+        'value': [1.8, 10, 30, 70, 120, 250]
+    }
+    interconnect_bw = {
+        'name': ['PCIe 2.0', 'PCIe 3.0', 'NVLink 1.0', 'PCIe 5.0', 'NVLink 4.0'],
+        'year': [2007, 2011, 2016, 2019, 2024],
+        'value': [1.2, 2, 3, 8, 50]
+    }
+
+    color_flops = HARDWARE_COLORS['flops']
+    color_dram = HARDWARE_COLORS['dram']
+    color_interconnect = HARDWARE_COLORS['interconnect']
+
+    fig, ax = plt.subplots(figsize=get_compact_figsize('tall'))
+
+    # Plot data points (smaller markers)
+    ax.scatter(hw_flops['year'], hw_flops['value'], color=color_flops, s=40, zorder=5, label='HW FLOPS')
+    ax.scatter(dram_bw['year'], dram_bw['value'], color=color_dram, s=40, zorder=5, label='DRAM BW')
+    ax.scatter(interconnect_bw['year'], interconnect_bw['value'], color=color_interconnect, s=40, zorder=5, label='Interconnect')
+
+    # Fit and plot trend lines
+    def fit_trend(years, values):
+        log_values = np.log10(values)
+        slope, intercept, *_ = stats.linregress(years, log_values)
+        return slope, intercept
+
+    x_trend = np.linspace(2005, 2026, 100)
+
+    slope_flops, intercept_flops = fit_trend(hw_flops['year'], hw_flops['value'])
+    y_trend_flops = 10 ** (intercept_flops + slope_flops * x_trend)
+    ax.plot(x_trend, y_trend_flops, color=color_flops, linewidth=2, alpha=0.7, zorder=1)
+
+    slope_dram, intercept_dram = fit_trend(dram_bw['year'], dram_bw['value'])
+    y_trend_dram = 10 ** (intercept_dram + slope_dram * x_trend)
+    ax.plot(x_trend, y_trend_dram, color=color_dram, linewidth=2, alpha=0.5, zorder=1)
+    ax.fill_between(x_trend, y_trend_dram * 0.5, y_trend_dram * 2, color=color_dram, alpha=0.1, zorder=0)
+
+    slope_inter, intercept_inter = fit_trend(interconnect_bw['year'], interconnect_bw['value'])
+    y_trend_inter = 10 ** (intercept_inter + slope_inter * x_trend)
+    ax.plot(x_trend, y_trend_inter, color=color_interconnect, linewidth=2, alpha=0.5, zorder=1)
+    ax.fill_between(x_trend, y_trend_inter * 0.5, y_trend_inter * 2, color=color_interconnect, alpha=0.1, zorder=0)
+
+    # Calculate scaling factors
+    flops_20yr = 10 ** (slope_flops * 20)
+    dram_20yr = 10 ** (slope_dram * 20)
+    inter_20yr = 10 ** (slope_inter * 20)
+
+    # Compact legend text inside plot
+    ax.text(0.02, 0.98, f'FLOPS: {flops_20yr:.0f}× / 20yrs', transform=ax.transAxes, fontsize=8,
+            fontweight='bold', va='top', ha='left', color=color_flops)
+    ax.text(0.02, 0.90, f'DRAM: {dram_20yr:.0f}× / 20yrs', transform=ax.transAxes, fontsize=8,
+            fontweight='bold', va='top', ha='left', color=color_dram)
+    ax.text(0.02, 0.82, f'Interconnect: {inter_20yr:.0f}× / 20yrs', transform=ax.transAxes, fontsize=8,
+            fontweight='bold', va='top', ha='left', color=color_interconnect)
+
+    ax.set_yscale('log')
+    ax.set_xlim(2004, 2026)
+    ax.set_ylim(0.1, 10000000)
+    ax.set_xticks([2005, 2010, 2015, 2020, 2025])
+    ax.set_title('Hardware Scaling Trends', fontsize=COMPACT['font_sizes']['title'], fontweight='bold')
+
+    ax.grid(False)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    apply_compact_margins(fig)
+    save_figure(fig, 'gpu-memory-interconnect-scaling-compact', attribution_x=1.0)
+    plt.close()
+    apply_style()
+
+
+@figure("brain-initiatives-budget-categories-bars-compact", "Budget distributions by category (compact)")
+def generate_budget_categories_compact():
+    """
+    Compact version of budget distributions by category.
+
+    Optimized for 1-pager layout (~4.5" × 2.5").
+    """
+    apply_compact_style()
+
+    # Load brain initiatives
+    neuro_proj_df = pd.read_csv(DATA_FILES["initiatives_overview"], sep='\t', on_bad_lines='skip')
+    neuro_proj_df = neuro_proj_df.rename(columns={
+        'Project name': 'Name',
+        'Budget (in million $) (cleaned)': 'Budget_M',
+    })
+    neuro_proj_df['Category'] = 'Neuroscience'
+    neuro_proj_df['Budget_M'] = pd.to_numeric(neuro_proj_df['Budget_M'], errors='coerce')
+
+    # Load non-neuro megaprojects
+    other_proj_df = pd.read_csv(DATA_FILES["costs_non_neuro_megaprojects"], sep='\t', on_bad_lines='skip')
+    other_proj_df = other_proj_df.rename(columns={
+        'project': 'Name',
+        'cost ($B, 2024 dollars)': 'Budget_B',
+        'field': 'Category',
+    })
+    other_proj_df['Budget_M'] = pd.to_numeric(other_proj_df['Budget_B'], errors='coerce') * 1000
+
+    # Combine
+    neuro_clean = neuro_proj_df[['Name', 'Budget_M', 'Category']].dropna(subset=['Budget_M'])
+    other_clean = other_proj_df[['Name', 'Budget_M', 'Category']].dropna(subset=['Budget_M'])
+    all_proj_df = pd.concat([neuro_clean, other_clean], ignore_index=True)
+
+    fig, ax = plt.subplots(figsize=get_compact_figsize('landscape'))
+
+    # KDE plot with fewer categories
+    sns.kdeplot(all_proj_df, x='Budget_M', label='All', log_scale=True, fill=True,
+                color=COLORS['grid'], alpha=0.5, ax=ax)
+
+    # Top categories only
+    top_categories = ['Neuroscience', 'Defense', 'Space', 'Infrastructure']
+    category_colors = [GOLD, PURPLE, TEAL, COLORS['caption']]
+
+    for i, category in enumerate(top_categories):
+        cat_df = all_proj_df[all_proj_df['Category'] == category]
+        if len(cat_df) > 2:  # Need at least 3 points for KDE
+            sns.kdeplot(cat_df, x='Budget_M', label=category, fill=False,
+                        log_scale=True, color=category_colors[i], ax=ax)
+
+    ax.set_title('Budget Distributions', fontsize=COMPACT['font_sizes']['title'], fontweight='bold')
+    ax.set_xlabel('Budget (Million $)', fontsize=COMPACT['font_sizes']['axis_title'])
+    ax.legend(frameon=True, loc='upper right', fontsize=COMPACT['font_sizes']['legend'])
+
+    ax.grid(False)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    apply_compact_margins(fig)
+    save_figure(fig, 'brain-initiatives-budget-categories-bars-compact', attribution_x=1.0)
+    plt.close()
+    apply_style()
+
+
+@figure("megaproject-funding-brain-vs-other-comparison-compact", "Brain vs megaproject funding (compact)")
+def generate_funding_compact():
+    """
+    Compact version of brain vs megaproject funding comparison.
+
+    Optimized for 1-pager layout (~4.5" × 4").
+    Shows only top 15 projects by budget.
+    """
+    from matplotlib.ticker import FuncFormatter
+    from matplotlib.patches import Patch
+
+    apply_compact_style()
+
+    # Load brain initiatives
+    neuro_proj_df = pd.read_csv(DATA_FILES["initiatives_overview"], sep='\t', on_bad_lines='skip')
+    neuro_proj_df = neuro_proj_df.rename(columns={
+        'Project name': 'Name',
+        'Budget (in million $) (cleaned)': 'Budget_M',
+    })
+    neuro_proj_df['Category'] = 'Neuroscience'
+    neuro_proj_df['Budget_M'] = pd.to_numeric(neuro_proj_df['Budget_M'], errors='coerce')
+
+    # Load non-neuro megaprojects
+    other_proj_df = pd.read_csv(DATA_FILES["costs_non_neuro_megaprojects"], sep='\t', on_bad_lines='skip')
+    other_proj_df = other_proj_df.rename(columns={
+        'project': 'Name',
+        'cost ($B, 2024 dollars)': 'Budget_B',
+        'field': 'Category',
+    })
+    other_proj_df['Budget_M'] = pd.to_numeric(other_proj_df['Budget_B'], errors='coerce') * 1000
+
+    # Combine and get top projects
+    neuro_clean = neuro_proj_df[['Name', 'Budget_M', 'Category']].dropna(subset=['Budget_M'])
+    other_clean = other_proj_df[['Name', 'Budget_M', 'Category']].dropna(subset=['Budget_M'])
+
+    # Get top 8 from each category
+    top_neuro = neuro_clean.nlargest(8, 'Budget_M')
+    top_other = other_clean.nlargest(8, 'Budget_M')
+    combined = pd.concat([top_neuro, top_other]).sort_values('Budget_M', ascending=True)
+
+    # Shorten names
+    name_map = {
+        'Brain Mapping by Integrated Neurotechnologies for Disease Studies (Brain/MINDS) project': 'Brain/MINDS',
+        'Brain Research Through Advancing Innovative Neurotechnologies (BRAIN) Initiative': 'BRAIN Initiative',
+        'Chinese Human Connectome Project (CHCP)': 'Chinese Human Connectome',
+        'President\'s Emergency Plan for AIDS Relief': 'PEPFAR',
+        'Bioelectronic Medical (SetPoint Medical)': 'SetPoint Medical',
+        'Allen Institute Brain Observatory': 'Allen Brain Observatory',
+    }
+    combined['Name'] = combined['Name'].apply(lambda x: name_map.get(x, x))
+
+    # Use compact square figure for many bars
+    fig, ax = plt.subplots(figsize=(4.5, 4.0))
+
+    colors = [GOLD if cat == 'Neuroscience' else COLORS['caption'] for cat in combined['Category']]
+    ax.barh(combined['Name'], combined['Budget_M'], color=colors, alpha=0.85)
+
+    ax.set_xscale('log')
+
+    def format_dollars(x, pos):
+        if x >= 1e6:
+            return f'${x/1e6:.0f}T'
+        elif x >= 1e3:
+            return f'${x/1e3:.0f}B'
+        elif x >= 1:
+            return f'${x:.0f}M'
+        else:
+            return f'${x*1e3:.0f}K'
+
+    ax.xaxis.set_major_formatter(FuncFormatter(format_dollars))
+    ax.set_xlabel('Budget (2024 dollars)', fontsize=COMPACT['font_sizes']['axis_title'])
+    ax.set_title('Brain vs Megaproject Funding', fontsize=COMPACT['font_sizes']['title'], fontweight='bold')
+
+    # Smaller y-tick labels
+    ax.tick_params(axis='y', labelsize=7)
+
+    # Compact legend
+    legend_elements = [
+        Patch(facecolor=GOLD, label='Neuroscience', edgecolor=COLORS['border']),
+        Patch(facecolor=COLORS['caption'], label='Other', edgecolor=COLORS['border'])
+    ]
+    ax.legend(handles=legend_elements, loc='lower right', frameon=True,
+              fontsize=COMPACT['font_sizes']['legend'])
+
+    ax.grid(False)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    fig.subplots_adjust(left=0.35, right=0.95, top=0.88, bottom=0.12)
+    save_figure(fig, 'megaproject-funding-brain-vs-other-comparison-compact', attribution_x=1.0)
+    plt.close()
+    apply_style()
+
+
+@figure("connectomics-tissue-scanning-progress-compact", "Brain scanning progress (compact)")
+def generate_tissue_scanning_compact():
+    """
+    Compact version of brain tissue scanning progress.
+
+    Optimized for 1-pager layout (~4.5" × 3.5").
+    Shows only the middle panel (Volume Imaged) as most impactful.
+    """
+    apply_compact_style()
+
+    scans_df = pd.read_csv(
+        DATA_FILES["brain_scans"], sep='\t',
+        parse_dates=['Year'],
+        on_bad_lines='skip',
+    )
+
+    min_date = dt.date(year=1980, month=1, day=1)
+    max_date = dt.date(year=2025, month=1, day=1)
+
+    fig, ax = plt.subplots(figsize=get_compact_figsize('tall'))
+
+    # Show only Volume Imaged (most impactful metric)
+    sns.scatterplot(
+        data=scans_df, x='Year', y='Volume (claude)',
+        hue='Method (claude)', style='Organism (cleaned)',
+        palette=EXTENDED_CATEGORICAL, s=COMPACT['scatter_size'], alpha=0.8, ax=ax,
+        legend=True,
+    )
+
+    ax.set_yscale('log')
+    ax.set_title('Brain Tissue Volume Imaged', fontsize=COMPACT['font_sizes']['title'], fontweight='bold')
+    ax.set_xlim(min_date, max_date)
+    ax.set_xlabel(None)
+    ax.set_ylabel('Volume (μm³)', fontsize=COMPACT['font_sizes']['axis_title'])
+
+    # Compact legend
+    ax.legend(frameon=True, loc='upper left', fontsize=6, ncol=2,
+              borderpad=0.3, labelspacing=0.2, handletextpad=0.3, columnspacing=0.5)
+
+    ax.grid(False)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    apply_compact_margins(fig)
+    save_figure(fig, 'connectomics-tissue-scanning-progress-compact',
+                credit='Data: Bosch et al. (github.com/cboschp/wtlandscape_mbc)',
+                attribution_x=1.0)
+    plt.close()
+    apply_style()
+
 
 # =============================================================================
 # Main Entry Point
