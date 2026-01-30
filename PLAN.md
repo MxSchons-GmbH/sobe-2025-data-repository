@@ -188,17 +188,24 @@ After validating Phase 2:
 
 ### scripts/figures/style.py
 - [x] Change default DPI to 300 (print quality)
-- [ ] Add `COMPACT` configuration dictionary
-- [ ] Add `apply_compact_style()` function
+- [x] Add `COMPACT` configuration dictionary
+- [x] Add `apply_compact_style()` function
+- [x] Add `get_compact_figsize()` helper
+- [x] Add `apply_compact_margins()` helper
+- [x] Add `skip_attribution` and `attribution_x` params to `save_figure()`
 
 ### scripts/figures/run_all_figures.py
-- [ ] Add `generate_neuro_recordings_compact()`
-- [ ] Add `generate_num_neurons_compact()`
-- [ ] Add `generate_cost_per_neuron_compact()`
-- [ ] Add `generate_sim_heatmap_compact()` (redesigned)
+- [x] Add `generate_neuro_recordings_compact()`
+- [x] Add `generate_num_neurons_compact()`
+- [x] Add `generate_cost_per_neuron_compact()`
+- [x] Add `generate_sim_heatmap_compact()` (transposed layout)
 
 ### dist/figures/generated/_metadata.json
-- [ ] Add entries for 4 new compact figures
+- [x] Add entries for 4 new compact figures
+- [x] Add "compact" type category
+
+### CLAUDE.md
+- [x] Add comprehensive documentation for creating compact figures
 
 ## Output Files
 
@@ -210,12 +217,12 @@ Each figure generates (at 300 DPI):
 
 ## Testing Checklist
 
-- [ ] Generate: `python run_all_figures.py neural-recording-timeline-overview-compact`
-- [ ] Visual check: Open PNG, verify text is readable
+- [x] Generate: `python run_all_figures.py neural-recording-timeline-overview-compact`
+- [x] Visual check: Open PNG, verify text is readable
+- [x] Iterate on font sizes if needed
+- [x] Generate remaining 3 figures
+- [x] Run `python validate.py` for metadata consistency
 - [ ] Print test: Insert into A4 layout, print, verify at actual size
-- [ ] Iterate on font sizes if needed
-- [ ] Generate remaining 3 figures
-- [ ] Run `python validate.py` for metadata consistency
 - [ ] Final print test with all 4 figures
 
 ## Success Criteria
@@ -225,3 +232,18 @@ Each figure generates (at 300 DPI):
 3. Visual hierarchy preserved (title > labels > annotations)
 4. Consistent style with full-size figures
 5. No overlapping elements
+
+## Implementation Status: COMPLETE ✓
+
+All 4 compact figures have been implemented and committed. See CLAUDE.md for documentation on creating additional compact figures in the future.
+
+### Final Design Decisions
+
+| Decision | Outcome |
+|----------|---------|
+| Heatmap layout | Transposed (capabilities as rows, simulations as columns) |
+| X-axis alignment | Recording and cost figures aligned to 1955-2035 |
+| Reference lines | Golden dashed, labels above lines |
+| Color scheme | Gold gradient (compact heatmap), warm orange (full heatmap) |
+| Grid | Removed for cleaner look |
+| Attribution | Right-aligned with image edge (`attribution_x=1.0`) |

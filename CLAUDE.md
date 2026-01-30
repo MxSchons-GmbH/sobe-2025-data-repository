@@ -144,7 +144,7 @@ The `save_figure()` function generates multiple formats optimized for different 
 | Format | Purpose | Size | Notes |
 |--------|---------|------|-------|
 | **SVG** | Vector graphics | Varies | Resolution-independent, ideal for scaling |
-| **PNG** | Raster fallback | Baseline | 150 DPI, universal browser support |
+| **PNG** | Raster fallback | Baseline | 300 DPI (print quality), universal browser support |
 | **WebP** | Web optimization | ~50% smaller | Modern browsers, good quality at 90% |
 | **AVIF** | Best compression | ~70% smaller | Newest browsers, excellent quality at 85% |
 
@@ -156,6 +156,123 @@ Use `<picture>` element in HTML to serve the best format:
   <img src="figure.png" alt="Description">
 </picture>
 ```
+
+## Compact Figures (1-Pager Layout)
+
+Compact figures are optimized for constrained layouts like the 1-pager where figures occupy approximately half of an A4 page width (~4.5 inches).
+
+### When to Create Compact Versions
+
+Create compact versions when figures need to appear in:
+- 1-pager summaries (half A4 width)
+- Side-by-side layouts
+- Print materials with space constraints
+- Mobile-optimized views
+
+### Naming Convention
+
+Add `-compact` suffix to the base figure name:
+- `neural-recording-timeline-overview` → `neural-recording-timeline-overview-compact`
+- `connectomics-neuron-reconstruction-cost` → `connectomics-neuron-reconstruction-cost-compact`
+
+### Creating a Compact Figure
+
+```python
+from style import (
+    apply_compact_style, get_compact_figsize, apply_compact_margins,
+    COMPACT, COLORS, GOLD
+)
+
+@figure("my-figure-compact", "Description of compact figure")
+def generate_my_figure_compact():
+    # 1. Apply compact styling FIRST
+    apply_compact_style()
+
+    # 2. Create figure with compact size
+    fig, ax = plt.subplots(figsize=get_compact_figsize('landscape'))  # or 'square', 'tall'
+
+    # 3. Your plotting code here...
+
+    # 4. Style reference lines consistently (golden dashed)
+    ax.axhline(y=value, linestyle='--', color=GOLD, lw=1.5, alpha=0.7)
+    ax.text(x_pos, y_pos, 'Label', va='bottom', fontsize=8,
+            fontweight='bold', color=COLORS['text'])
+
+    # 5. Remove grid and clean up spines
+    ax.grid(False)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    # 6. Apply compact margins
+    apply_compact_margins(fig)
+
+    # 7. Save (attribution_x=1.0 aligns to right edge of image)
+    save_figure(fig, 'my-figure-compact', attribution_x=1.0)
+    plt.close()
+
+    # 8. Reset to standard style for subsequent figures
+    apply_style()
+```
+
+### Compact Figure Sizes
+
+| Aspect | Size | Use Case |
+|--------|------|----------|
+| `landscape` | 4.5" × 2.5" | Time series, scatter plots |
+| `square` | 4.0" × 4.0" | Heatmaps with many rows |
+| `tall` | 4.5" × 3.0" | Charts needing more vertical space |
+
+### Compact Font Sizes
+
+Fonts are proportionally **larger** relative to figure size to remain readable at small print size:
+
+| Element | Size |
+|---------|------|
+| Title | 14pt (bold) |
+| Axis labels | 11pt |
+| Tick labels | 10pt |
+| Legend | 9pt |
+| Annotations | 9pt |
+| Data labels | 8pt |
+
+### Style Consistency Checklist
+
+When creating compact figures, ensure consistency with existing compact figures:
+
+- [ ] **X-axis alignment**: If figures will be stacked, align x-axis ranges (e.g., 1955-2035)
+- [ ] **Reference lines**: Golden dashed (`linestyle='--'`, `color=GOLD`, `lw=1.5`, `alpha=0.7`)
+- [ ] **Reference labels**: Bold, `COLORS['text']`, positioned above lines (`va='bottom'`)
+- [ ] **No grid background**: `ax.grid(False)`
+- [ ] **Clean spines**: Hide top and right spines
+- [ ] **Legend inside plot**: Use `loc='upper left'` or `loc='upper right'`
+- [ ] **Attribution**: Aligned to right edge with `attribution_x=1.0`
+
+### Heatmap Color Schemes
+
+| Figure Type | Colors | Code |
+|-------------|--------|------|
+| Compact heatmaps | Gold gradient | `['#E0E0E0', '#FDF6E3', '#F5E6C4', '#D4A84B', '#A67C00']` |
+| Full-size heatmaps | Warm orange | `['#E0E0E0', '#FFF5EB', '#FFD6A5', '#FF9F45', '#C75000']` |
+
+Gray (`#E0E0E0`) is always used for unknown/missing data.
+
+### Metadata for Compact Figures
+
+Add entries to `dist/figures/generated/_metadata.json`:
+
+```json
+{
+  "id": "my-figure-compact",
+  "title": "My Figure Title (Compact)",
+  "description": "Content-focused description (don't mention 'compact' in description).",
+  "filename": "my-figure-compact",
+  "path": "figures/generated",
+  "organism": ["all"],
+  "type": ["category", "compact"]
+}
+```
+
+Always include `"compact"` in the type array for filtering.
 
 ## File Naming Conventions
 
