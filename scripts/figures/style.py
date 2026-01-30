@@ -185,12 +185,53 @@ RADAR_CHART = {
 }
 
 # =============================================================================
+# COMPACT FIGURE SETTINGS (for 1-pager and constrained layouts)
+# =============================================================================
+
+COMPACT = {
+    # Figure sizes for different aspect ratios
+    'figsize_landscape': (4.5, 2.5),  # Time series, scatter plots
+    'figsize_square': (4.0, 4.0),      # Heatmaps with many rows
+    'figsize_tall': (4.5, 3.0),        # Charts needing more vertical space
+
+    # Font sizes - larger relative to figure for readability at small print size
+    'font_sizes': {
+        'title': 14,
+        'axis_title': 11,
+        'tick': 10,
+        'legend': 9,
+        'annotation': 9,
+        'data_label': 8,
+    },
+
+    # Chart element sizes
+    'scatter_size': 36,
+    'line_width': 1.5,
+    'marker_size': 5,
+
+    # Explicit margins (fractions of figure)
+    'margins': {
+        'left': 0.15,
+        'right': 0.95,
+        'top': 0.88,
+        'bottom': 0.15,
+    },
+
+    # Reference line styling for compact figures
+    'reference_line': {
+        'linewidth': 1.0,
+        'alpha': 0.7,
+        'label_fontsize': 8,
+    },
+}
+
+# =============================================================================
 # EXPORT SETTINGS
 # =============================================================================
 
 EXPORT = {
-    'dpi': 150,
-    'dpi_print': 300,
+    'dpi': 300,  # Print quality as default
+    'dpi_web': 150,  # Optional lower DPI for web-only use
     'format': 'png',
     'transparent': False,
     'bbox_inches': 'tight',
@@ -204,7 +245,7 @@ EXPORT = {
 ATTRIBUTION = "Zanichelli & Schons et al., State of Brain Emulation Report 2025"
 
 
-def add_attribution(fig=None, position='figure', credit=None):
+def add_attribution(fig=None, position='figure', credit=None, x_offset=None):
     """
     Add attribution text to bottom right of figure.
 
@@ -218,6 +259,9 @@ def add_attribution(fig=None, position='figure', credit=None):
     credit : str, optional
         Additional credit line to display below main attribution.
         Pass the full string, e.g., "Data: Epoch AI" or "Adapted from: Smith et al."
+    x_offset : float, optional
+        Override x position in figure coordinates (0-1). Useful for compact figures
+        where you need precise alignment with content that extends beyond axes.
     """
     if fig is None:
         fig = plt.gcf()
@@ -227,28 +271,25 @@ def add_attribution(fig=None, position='figure', credit=None):
     if credit:
         text += f"\n{credit}"
 
-    if position == 'axes' and fig.axes:
-        # Position relative to the rightmost axis to avoid extending figure bounds
-        # Find the rightmost axis
+    # Determine x position
+    if x_offset is not None:
+        x_pos = x_offset
+    elif position == 'axes' and fig.axes:
+        # Position relative to the rightmost axis
         rightmost_ax = max(fig.axes, key=lambda ax: ax.get_position().x1)
         ax_pos = rightmost_ax.get_position()
-        # Place below the rightmost axes with padding
-        fig.text(
-            ax_pos.x1, -0.02, text,
-            ha='right', va='top',
-            fontsize=7, color=COLORS['caption'],
-            style='italic',
-            transform=fig.transFigure
-        )
+        x_pos = ax_pos.x1
     else:
-        # Default: position relative to figure, below the content
-        fig.text(
-            0.99, -0.02, text,
-            ha='right', va='top',
-            fontsize=7, color=COLORS['caption'],
-            style='italic',
-            transform=fig.transFigure
-        )
+        # Default: right edge of figure
+        x_pos = 0.99
+
+    fig.text(
+        x_pos, -0.02, text,
+        ha='right', va='top',
+        fontsize=7, color=COLORS['caption'],
+        style='italic',
+        transform=fig.transFigure
+    )
 
 
 # =============================================================================
@@ -338,6 +379,89 @@ def apply_style():
         'savefig.bbox': 'tight',
         'savefig.pad_inches': EXPORT['pad_inches'],
     })
+
+
+def apply_compact_style():
+    """
+    Apply compact figure styling for 1-pager and constrained layouts.
+
+    Call this INSTEAD of apply_style() when creating compact figures.
+    Uses larger fonts relative to figure size and tighter margins.
+    """
+    # Start with base style
+    apply_style()
+
+    # Override with compact-specific settings
+    compact_fonts = COMPACT['font_sizes']
+
+    plt.rcParams.update({
+        # Compact font sizes (larger relative to figure)
+        'axes.labelsize': compact_fonts['axis_title'],
+        'axes.titlesize': compact_fonts['title'],
+        'axes.titleweight': 700,  # Bolder for small figures
+        'axes.titlepad': 8,  # Tighter padding
+
+        # Ticks
+        'xtick.labelsize': compact_fonts['tick'],
+        'ytick.labelsize': compact_fonts['tick'],
+        'xtick.major.size': 3,
+        'ytick.major.size': 3,
+
+        # Legend
+        'legend.fontsize': compact_fonts['legend'],
+        'legend.borderpad': 0.3,
+        'legend.labelspacing': 0.3,
+        'legend.handletextpad': 0.4,
+
+        # Lines and markers
+        'lines.linewidth': COMPACT['line_width'],
+        'lines.markersize': COMPACT['marker_size'],
+
+        # General font
+        'font.size': compact_fonts['tick'],
+    })
+
+
+def get_compact_figsize(aspect='landscape'):
+    """
+    Get figure size for compact layouts.
+
+    Parameters
+    ----------
+    aspect : str
+        'landscape' - 4.5" x 2.5" for time series
+        'square' - 4.0" x 4.0" for heatmaps
+        'tall' - 4.5" x 3.0" for charts needing vertical space
+
+    Returns
+    -------
+    tuple
+        (width, height) in inches
+    """
+    key = f'figsize_{aspect}'
+    if key not in COMPACT:
+        raise ValueError(f"Unknown aspect '{aspect}'. Use 'landscape', 'square', or 'tall'.")
+    return COMPACT[key]
+
+
+def apply_compact_margins(fig):
+    """
+    Apply tight margins for compact figures.
+
+    Call after creating subplots but before saving.
+
+    Parameters
+    ----------
+    fig : matplotlib.figure.Figure
+        The figure to adjust
+    """
+    margins = COMPACT['margins']
+    fig.subplots_adjust(
+        left=margins['left'],
+        right=margins['right'],
+        top=margins['top'],
+        bottom=margins['bottom']
+    )
 
 
 def get_sequential_cmap(colorblind_safe=False):
@@ -550,11 +674,11 @@ def annotate_point(ax, text, xy, xytext, **kwargs):
     return ax.annotate(text, xy=xy, xytext=xytext, **default_kwargs)
 
 
-def save_figure(fig, name, output_dir=None, print_quality=False, web_formats=True, attribution_position='figure', credit=None):
+def save_figure(fig, name, output_dir=None, web_formats=True, attribution_position='figure', credit=None, attribution_x=None, skip_attribution=False):
     """
     Save figure in multiple formats with attribution.
 
-    Generates SVG (vector), PNG (raster), and optionally WebP/AVIF for web optimization.
+    Generates SVG (vector), PNG (raster at 300 DPI), and optionally WebP/AVIF for web optimization.
 
     Parameters
     ----------
@@ -564,8 +688,6 @@ def save_figure(fig, name, output_dir=None, print_quality=False, web_formats=Tru
         Base name for the output files (without extension)
     output_dir : Path or str, optional
         Output directory (defaults to OUTPUT_FIGURES)
-    print_quality : bool
-        If True, also save a high-DPI (300) PNG for print
     web_formats : bool
         If True, also save WebP and AVIF versions for modern browsers
     attribution_position : str
@@ -575,6 +697,11 @@ def save_figure(fig, name, output_dir=None, print_quality=False, web_formats=Tru
     credit : str, optional
         Additional credit line to display below main attribution.
         Pass the full string, e.g., "Data: Epoch AI" or "Adapted from: Smith et al."
+    attribution_x : float, optional
+        Override x position for attribution in figure coordinates (0-1).
+        Useful for compact figures with right-side labels that extend beyond axes.
+    skip_attribution : bool
+        If True, skip adding attribution (use when attribution was added manually)
     """
     from pathlib import Path
     from PIL import Image
@@ -583,7 +710,8 @@ def save_figure(fig, name, output_dir=None, print_quality=False, web_formats=Tru
         output_dir = OUTPUT_FIGURES
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    add_attribution(fig, position=attribution_position, credit=credit)
+    if not skip_attribution:
+        add_attribution(fig, position=attribution_position, credit=credit, x_offset=attribution_x)
 
     save_kwargs = {
         'bbox_inches': EXPORT['bbox_inches'],
@@ -593,7 +721,7 @@ def save_figure(fig, name, output_dir=None, print_quality=False, web_formats=Tru
     # Always save SVG (vector, resolution-independent)
     fig.savefig(output_dir / f'{name}.svg', format='svg', **save_kwargs)
 
-    # Save standard PNG for web/screen
+    # Save PNG at print quality (300 DPI)
     png_path = output_dir / f'{name}.png'
     fig.savefig(png_path, format='png', dpi=EXPORT['dpi'], **save_kwargs)
 
@@ -629,15 +757,6 @@ def save_figure(fig, name, output_dir=None, print_quality=False, web_formats=Tru
             # Don't fail figure generation if web formats fail
             import logging
             logging.getLogger(__name__).warning(f"Could not generate web formats for {name}: {e}")
-
-    # Optionally save high-DPI PNG for print
-    if print_quality:
-        fig.savefig(
-            output_dir / f'{name}-print.png',
-            format='png',
-            dpi=EXPORT['dpi_print'],
-            **save_kwargs
-        )
 
 
 # Species reference data for neuron count lines

@@ -33,7 +33,9 @@ from style import (
     SPECIES_NEURONS, plot_species_hlines, plot_reference_hlines,
     EXTENDED_CATEGORICAL, HARDWARE_COLORS,
     place_legend, scale_fontsize, get_categorical_palette,
-    FONT_SIZES, REFERENCE_LINE_STYLE
+    FONT_SIZES, REFERENCE_LINE_STYLE,
+    # Compact figure support
+    apply_compact_style, get_compact_figsize, apply_compact_margins, COMPACT
 )
 from paths import (
     DATA_DIR, DATA_FILES, OUTPUT_FIGURES,
@@ -510,6 +512,448 @@ def generate_neuro_recordings():
     save_figure(fig, 'neural-recording-timeline-overview', attribution_position='axes',
                 credit='Data: Urai et al. (github.com/anne-urai/largescale_recordings)')
     plt.close()
+
+
+# =============================================================================
+# Figure 5b: Neural Recording Timeline (COMPACT - for 1-pager)
+# =============================================================================
+@figure("neural-recording-timeline-overview-compact", "Neural recording information rate (compact)")
+def generate_neuro_recordings_compact():
+    """
+    Compact version of neural recording information rate figure.
+
+    Optimized for 1-pager layout (~4.5" × 2.5").
+    Changes from full version:
+    - Smaller figure size with larger relative fonts
+    - Legend inside plot (upper-left)
+    - Abbreviated organism reference labels
+    - Tighter axis range and fewer ticks
+    """
+    # Apply compact styling
+    apply_compact_style()
+
+    # Load information rate data
+    info_df = pd.read_csv(DATA_FILES["neural_information_rate"], sep='\t', on_bad_lines='skip')
+
+    # Filter to rows with valid information rate
+    info_df = info_df[info_df['calculated_information_rate'].notna()]
+    info_df = info_df[info_df['calculated_information_rate'] > 0]
+
+    # Rename methods for display
+    info_df_display = info_df.copy()
+    info_df_display.loc[info_df_display['Method'] == 'Ephys', 'Method'] = 'Electrophysiology'
+    info_df_display.loc[info_df_display['Method'] == 'Imaging', 'Method'] = 'Fluorescence imaging'
+
+    # Get year range
+    min_year = info_df['Year'].min()
+
+    # Create compact figure
+    fig, ax = plt.subplots(figsize=get_compact_figsize('landscape'))
+
+    # Plot scatter points with smaller markers
+    sns.scatterplot(
+        info_df_display, x='Year', y='calculated_information_rate', hue='Method',
+        palette=[TEAL, GOLD], s=COMPACT['scatter_size'], alpha=0.8, ax=ax
+    )
+
+    ax.set_yscale('log')
+
+    # Add organism reference lines with ABBREVIATED labels
+    TEMPORAL_RES_CAP = 200  # Hz
+    organism_info_rates = {
+        'C. elegans (body)': 302 * TEMPORAL_RES_CAP,
+        'Fly (brain)': 135000 * TEMPORAL_RES_CAP,
+        'Mouse (cortex)': 14000000 * TEMPORAL_RES_CAP,
+        'Mouse (brain)': 70000000 * TEMPORAL_RES_CAP,
+    }
+
+    # Compact reference line style - golden dashed lines like cost figure
+    # Labels positioned above the lines (va='bottom')
+    ref_style = COMPACT['reference_line']
+    for name, info_rate in organism_info_rates.items():
+        ax.axhline(y=info_rate, linestyle='--', color=GOLD, lw=1.5, alpha=0.7)
+        ax.text(
+            2027, info_rate * 1.15, f' {name}',  # Slightly above the line
+            va='bottom', fontsize=ref_style['label_fontsize'],
+            fontweight='bold', color=COLORS['text'], clip_on=False
+        )
+
+    # Compact labels - aligned x-axis with cost figure (1955-2035)
+    ax.set_ylabel('Info Rate (Neurons × Hz)', fontsize=COMPACT['font_sizes']['axis_title'])
+    ax.set_xlabel(None)
+    ax.set_xlim(1955, 2035)
+    ax.set_ylim(1e2, 2e11)
+    ax.set_title('Neural Recording Information Rate', fontsize=COMPACT['font_sizes']['title'], fontweight='bold')
+
+    # Fewer x-axis ticks - aligned with cost figure
+    ax.set_xticks([1960, 1980, 2000, 2020])
+
+    # Legend inside plot - compact style
+    handles, labels = ax.get_legend_handles_labels()
+    ax.legend(
+        handles=handles, labels=labels,
+        frameon=True, loc='upper left',
+        fontsize=COMPACT['font_sizes']['legend'],
+        borderpad=0.3, labelspacing=0.3
+    )
+
+    # Remove grid, clean up spines (match cost figure)
+    ax.grid(False)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    # Apply compact margins
+    apply_compact_margins(fig)
+
+    # Align attribution with the right outer edge of the image (where reference labels end)
+    save_figure(fig, 'neural-recording-timeline-overview-compact',
+                credit='Data: Urai et al. (github.com/anne-urai/largescale_recordings)',
+                attribution_x=1.0)
+    plt.close()
+
+    # Reset to standard style for subsequent figures
+    apply_style()
+
+
+# =============================================================================
+# Figure 1b: Neuron Counts (COMPACT - for 1-pager)
+# =============================================================================
+@figure("neuron-counts-organism-comparison-compact", "Neuron simulations over time (compact)")
+def generate_num_neurons_compact():
+    """
+    Compact version of neuron counts figure.
+
+    Optimized for 1-pager layout (~4.5" × 2.5").
+    Changes from full version:
+    - Smaller figure with larger relative fonts
+    - Simplified legend (color only, no shape encoding)
+    - Legend inside plot as horizontal strip
+    - Abbreviated reference line labels
+    - Fewer organisms shown
+    """
+    apply_compact_style()
+
+    neurons_df = pd.read_csv(DATA_FILES["neuron_simulations"], sep='\t', on_bad_lines='skip')
+    neurons_df['Year'] = neurons_df['Simulation/Initiative'].str.extract(r'(\d{4})').apply(pd.to_datetime)
+    neurons_df['# of Neurons'] = pd.to_numeric(neurons_df['# of Neurons'], errors='coerce')
+    neurons_df = neurons_df.rename(columns={'Organism (random)': 'Organism'})
+    neurons_df = neurons_df.dropna(subset=['Year', '# of Neurons'])
+
+    # Filter to key organisms only for compact view
+    key_organisms = ['C. elegans', 'Drosophila', 'Zebrafish', 'Mouse', 'Human', 'Mammalian']
+    neurons_df = neurons_df[neurons_df['Organism'].isin(key_organisms)].copy()
+    # Map Mammalian to Mouse for simplicity
+    neurons_df['Organism'] = neurons_df['Organism'].replace({'Mammalian': 'Mouse'})
+
+    min_year = neurons_df['Year'].min() - dt.timedelta(days=365)
+    max_year = dt.datetime(2026, 1, 1)
+
+    fig, ax = plt.subplots(figsize=get_compact_figsize('landscape'))
+
+    # Simplified: color only, no shape encoding
+    sns.scatterplot(
+        neurons_df,
+        x='Year',
+        y='# of Neurons',
+        hue='Organism',
+        palette=EXTENDED_CATEGORICAL,
+        s=COMPACT['scatter_size'],
+        alpha=0.8,
+        ax=ax,
+        legend=True
+    )
+    ax.set_yscale('log')
+    ax.set_xlim(min_year, max_year)
+
+    # Abbreviated species reference lines with offset to avoid overlap
+    from style import SPECIES_NEURONS
+    # (name, neuron count, vertical alignment) - adjust va to prevent Fly/Fish overlap
+    compact_species = [
+        ('C. elegans', SPECIES_NEURONS.get('C. elegans', 302), 'center'),
+        ('Fly', SPECIES_NEURONS.get('Drosophila', 135000), 'bottom'),  # Above line
+        ('Fish', SPECIES_NEURONS.get('Zebrafish (larva)', 100000), 'top'),  # Below line
+        ('Mouse', SPECIES_NEURONS.get('Mouse', 70000000), 'center'),
+        ('Human', SPECIES_NEURONS.get('Human', 86000000000), 'center'),
+    ]
+
+    ref_style = COMPACT['reference_line']
+    # Position labels just past the right edge of the plot (in data coordinates)
+    label_x = max_year + dt.timedelta(days=400)
+    for name, neurons, va in compact_species:
+        ax.axhline(y=neurons, color=COLORS['caption'], ls=':', lw=ref_style['linewidth'], alpha=ref_style['alpha'])
+        ax.text(
+            label_x, neurons, f' {name}',
+            va=va, fontsize=ref_style['label_fontsize'],
+            color=COLORS['caption'], clip_on=False
+        )
+
+    # Legend inside plot, horizontal at top
+    handles, labels = ax.get_legend_handles_labels()
+    ax.legend(
+        handles=handles, labels=labels,
+        frameon=True, loc='upper left',
+        fontsize=COMPACT['font_sizes']['legend'],
+        ncol=2, borderpad=0.3, labelspacing=0.3, columnspacing=0.8
+    )
+
+    ax.set_ylabel('Neurons', fontsize=COMPACT['font_sizes']['axis_title'])
+    ax.set_xlabel(None)
+    ax.set_title('Neuron Simulations Over Time', fontsize=COMPACT['font_sizes']['title'], fontweight='bold')
+
+    # Fewer ticks with year-only labels
+    import matplotlib.dates as mdates
+    ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y'))
+    ax.set_xticks([dt.datetime(1960, 1, 1), dt.datetime(1980, 1, 1), dt.datetime(2000, 1, 1), dt.datetime(2020, 1, 1)])
+
+    apply_compact_margins(fig)
+    save_figure(fig, 'neuron-counts-organism-comparison-compact',
+                attribution_x=1.0)
+    plt.close()
+    apply_style()
+
+
+# =============================================================================
+# Figure 9b: Connectomics Cost (COMPACT - for 1-pager)
+# =============================================================================
+@figure("connectomics-neuron-reconstruction-cost-compact", "Cost per neuron over time (compact)")
+def generate_cost_per_neuron_compact():
+    """
+    Compact version of connectomics cost figure.
+
+    Optimized for 1-pager layout (~4.5" × 3").
+    Changes from full version:
+    - Radically simplified: no annotation arrows/text boxes
+    - Only key data points with small numbered markers
+    - Reference lines with abbreviated labels on left
+    - Legend explains numbered points
+    """
+    from matplotlib.lines import Line2D
+    from matplotlib.ticker import FuncFormatter
+
+    apply_compact_style()
+
+    df = pd.read_csv(DATA_FILES["cost_estimates"], sep='\t')
+    df['CostPerNeuron'] = df['Cost / Neuron'].replace('[\\$,]', '', regex=True).astype(float)
+
+    # Include all data types: Budget, Estimate, and Illustration (projections)
+    key_points = df.copy()
+
+    type_styles = {
+        'Budget': {'color': GOLD, 'marker': 'o'},
+        'Estimate': {'color': TEAL, 'marker': 's'},
+        'Illustration': {'color': GREEN, 'marker': 'D'},  # Future projections
+    }
+
+    def dollar_formatter(x, pos):
+        if x >= 1000:
+            return f'${x:,.0f}'
+        elif x >= 1:
+            return f'${x:.0f}'
+        elif x >= 0.1:
+            return f'${x:.1f}'
+        else:
+            return f'${x:.2f}'
+
+    fig, ax = plt.subplots(figsize=get_compact_figsize('tall'))
+
+    # Plot points
+    for idx, row in key_points.iterrows():
+        type_cat = row['Type']
+        style = type_styles.get(type_cat, type_styles['Budget'])
+        ax.scatter(
+            row['Year'], row['CostPerNeuron'],
+            s=COMPACT['scatter_size'] * 1.5,
+            c=style['color'],
+            marker=style['marker'],
+            edgecolor=COLORS['text'],
+            linewidth=1,
+            zorder=3
+        )
+
+    # Reference lines with compact labels on LEFT
+    ref_style = COMPACT['reference_line']
+
+    # Mouse connectome for $1B threshold
+    ax.axhline(10, linestyle='--', color=GOLD, lw=1.5, alpha=0.7)
+    ax.text(1986, 13, 'Mouse $1B', ha='left', va='bottom',
+            fontsize=ref_style['label_fontsize'], fontweight='bold', color=COLORS['text'])
+
+    # Human connectome for $1B threshold (at $1/neuron)
+    ax.axhline(1, linestyle='--', color=GOLD, lw=1.5, alpha=0.7)
+    ax.text(1986, 1.2, 'Human $100B', ha='left', va='bottom',
+            fontsize=ref_style['label_fontsize'], fontweight='bold', color=COLORS['text'])
+
+    ax.set_yscale('log')
+    ax.set_xlim(1955, 2035)  # Aligned with neural recording figure
+    ax.set_ylim(0.5, 25000)  # Include C. elegans at ~$16,556
+
+    ax.set_xlabel(None)
+    ax.set_ylabel('Cost/Neuron (USD)', fontsize=COMPACT['font_sizes']['axis_title'])
+    ax.set_title('Connectomics Cost per Neuron', fontsize=COMPACT['font_sizes']['title'], fontweight='bold')
+
+    ax.yaxis.set_major_formatter(FuncFormatter(dollar_formatter))
+
+    # Fewer ticks - aligned with neural recording figure
+    ax.set_xticks([1960, 1980, 2000, 2020])
+
+    # Compact legend with all three types
+    legend_elements = [
+        Line2D([0], [0], marker='o', color='w', markerfacecolor=GOLD,
+               markeredgecolor=COLORS['text'], markersize=6, label='Budget'),
+        Line2D([0], [0], marker='s', color='w', markerfacecolor=TEAL,
+               markeredgecolor=COLORS['text'], markersize=6, label='Estimate'),
+        Line2D([0], [0], marker='D', color='w', markerfacecolor=GREEN,
+               markeredgecolor=COLORS['text'], markersize=6, label='Projection'),
+    ]
+    ax.legend(handles=legend_elements, loc='upper right',
+              frameon=True, fontsize=COMPACT['font_sizes']['legend'])
+
+    ax.grid(False)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    apply_compact_margins(fig)
+    save_figure(fig, 'connectomics-neuron-reconstruction-cost-compact')
+    plt.close()
+    apply_style()
+
+
+# =============================================================================
+# Figure 14b: Simulation Heatmap (COMPACT - for 1-pager)
+# =============================================================================
+@figure("neural-simulation-capabilities-heatmap-compact", "Simulation capabilities by organism (compact)")
+def generate_sim_heatmap_compact():
+    """
+    Compact version of simulation capabilities heatmap.
+
+    Optimized for 1-pager layout.
+    TRANSPOSED: Capabilities as rows (full labels fit), simulations as columns.
+    Shows top 12-15 most complete simulations with Author (Year) column labels.
+    """
+    from matplotlib.colors import ListedColormap, BoundaryNorm
+
+    apply_compact_style()
+
+    # Load simulation data
+    neuro_sim_df = pd.read_csv(DATA_FILES["computational_models"], sep='\t', on_bad_lines='skip')
+
+    # Define organisms and data columns
+    organisms = ['C. elegans', 'Drosophila', 'Zebrafish', 'Mouse', 'Human']
+    organism_map = {'Mammalian': 'Mouse', 'Silicon': None}
+    neuro_sim_df = neuro_sim_df.copy()
+    neuro_sim_df['Organism_mapped'] = neuro_sim_df['Organism'].replace(organism_map)
+    neuro_sim_df = neuro_sim_df[neuro_sim_df['Organism_mapped'].isin(organisms)].copy()
+
+    # Data column names (must match TSV headers)
+    data_columns = [
+        'Connectivity accuracy',
+        'Percentage of neurons',
+        'Neurontypes',
+        'Plasticity',
+        'Functional Accuracy',
+        'Neuromodulation',
+        'Temporal resolution',
+        'Behavior',
+        'Personality-defining Characteristics',
+        'Learning',
+    ]
+
+    # Display labels for y-axis (shorter where needed)
+    display_labels = [
+        'Connectivity accuracy',
+        'Percentage of neurons',
+        'Neurontypes',
+        'Plasticity',
+        'Functional Accuracy',
+        'Neuromodulation',
+        'Temporal resolution',
+        'Behavior',
+        'Personality',  # Shortened from "Personality-defining Characteristics"
+        'Learning',
+    ]
+
+    # Convert to numeric
+    for col in data_columns:
+        neuro_sim_df[col] = pd.to_numeric(neuro_sim_df[col], errors='coerce')
+
+    # Filter to rows with at least half of data columns filled
+    min_valid_columns = len(data_columns) // 2
+    valid_mask = neuro_sim_df[data_columns].notna().sum(axis=1) >= min_valid_columns
+    neuro_sim_df = neuro_sim_df[valid_mask].copy()
+
+    # Require First Author and Year
+    neuro_sim_df = neuro_sim_df.dropna(subset=['First Author', 'Year']).copy()
+
+    # Sort by organism then year for visual grouping
+    organism_order = {org: i for i, org in enumerate(organisms)}
+    neuro_sim_df['org_order'] = neuro_sim_df['Organism_mapped'].map(organism_order)
+    neuro_sim_df = neuro_sim_df.sort_values(['org_order', 'Year']).copy()
+
+    # Select top 12 simulations (fits well in compact width)
+    top_n = min(12, len(neuro_sim_df))
+    neuro_sim_df = neuro_sim_df.head(top_n)
+
+    # Create column labels: "Author (Year)"
+    col_labels = [f"{row['First Author']} ({int(row['Year'])})"
+                  for _, row in neuro_sim_df.iterrows()]
+
+    # Build heatmap data: rows=capabilities, columns=simulations (TRANSPOSED)
+    heatmap_data = neuro_sim_df[data_columns].T  # Transpose!
+    heatmap_data.columns = col_labels
+
+    # Handle NaN: fill with -1 for "unknown" color
+    heatmap_filled = heatmap_data.fillna(-1)
+
+    # Create figure - wider than tall since we have more columns than rows
+    fig, ax = plt.subplots(figsize=(5.5, 4.5))
+
+    # Custom colormap: gray for unknown, gold gradient for 0-3
+    colors_list = ['#E0E0E0', '#FDF6E3', '#F5E6C4', '#D4A84B', '#A67C00']  # Cream to gold
+    cmap = ListedColormap(colors_list)
+    bounds = [-1.5, -0.5, 0.5, 1.5, 2.5, 3.5]
+    norm = BoundaryNorm(bounds, cmap.N)
+
+    heatmap = sns.heatmap(
+        heatmap_filled,
+        ax=ax,
+        cbar=True,
+        cmap=cmap,
+        norm=norm,
+        cbar_kws=dict(
+            orientation="vertical",
+            shrink=0.5,
+            aspect=15,
+            pad=0.02,
+        ),
+        linewidths=0.5,
+        linecolor='white',
+        annot=False,
+    )
+
+    # Configure colorbar
+    cbar = heatmap.collections[0].colorbar
+    cbar.set_ticks([-1, 0, 1, 2, 3])
+    cbar.set_ticklabels(['?', '0', '1', '2', '3'])
+    cbar.ax.tick_params(labelsize=COMPACT['font_sizes']['tick'])
+
+    # X-axis: Author (Year) labels, rotated - smaller font to fit
+    ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha='right',
+                       fontsize=7)
+
+    # Y-axis: Display labels (shortened where needed)
+    ax.set_yticklabels(display_labels, rotation=0,
+                       fontsize=COMPACT['font_sizes']['tick'])
+    ax.set_ylabel('')
+    ax.set_xlabel('')
+
+    ax.set_title('Simulation Capabilities',
+                 fontsize=COMPACT['font_sizes']['title'], fontweight='bold', pad=10)
+
+    plt.tight_layout()
+    save_figure(fig, 'neural-simulation-capabilities-heatmap-compact')
+    plt.close()
+    apply_style()
+
 
 # =============================================================================
 # Figure 6: Brain Scans
@@ -1055,7 +1499,7 @@ def generate_sim_heatmap():
     from matplotlib.colors import ListedColormap, BoundaryNorm
 
     # Load simulation data
-    neuro_sim_df = pd.read_csv(DATA_FILES["computational_models"], sep='\t')
+    neuro_sim_df = pd.read_csv(DATA_FILES["computational_models"], sep='\t', on_bad_lines='skip')
 
     # Define organisms and data columns
     organisms = ['C. elegans', 'Drosophila', 'Zebrafish', 'Mouse', 'Human']
@@ -1120,8 +1564,8 @@ def generate_sim_heatmap():
         # Use -1 as a placeholder for NaN, then create boundaries
         heatmap_filled = heatmap_data.fillna(-1)
 
-        # Custom colormap: gray for -1, then Blues gradient for 0-3
-        colors_list = ['#E0E0E0'] + list(plt.cm.Blues(np.linspace(0.2, 1.0, 4)))
+        # Custom colormap: gray for -1, warm orange gradient for 0-3
+        colors_list = ['#E0E0E0', '#FFF5EB', '#FFD6A5', '#FF9F45', '#C75000']  # Warm orange
         cmap = ListedColormap(colors_list)
         bounds = [-1.5, -0.5, 0.5, 1.5, 2.5, 3.5]
         norm = BoundaryNorm(bounds, cmap.N)

@@ -120,6 +120,70 @@
       }
     },
     {
+      "id": "neuro-recordings-compact",
+      "title": "Neural Recording Information Rate (Compact)",
+      "description": "Information rate (neurons × temporal resolution) of neural recordings over time, showing progress toward whole-brain recording capabilities.",
+      "filename": "neural-recording-timeline-overview-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "recording",
+        "overview",
+        "compact"
+      ],
+      "dataSource": {
+        "name": "Urai et al.",
+        "url": "https://github.com/anne-urai/largescale_recordings"
+      }
+    },
+    {
+      "id": "num-neurons-compact",
+      "title": "Neuron Simulations Over Time (Compact)",
+      "description": "Number of neurons in computational simulations from 1960 to present, organized by organism type with reference lines for biological neuron counts.",
+      "filename": "neuron-counts-organism-comparison-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "overview",
+        "simulation",
+        "compact"
+      ]
+    },
+    {
+      "id": "cost-per-neuron-compact",
+      "title": "Connectomics Cost per Neuron (Compact)",
+      "description": "Cost per neuron for connectome reconstruction over time, from C. elegans (1986) to projected 2030 estimates, with budget thresholds for mouse and human whole-brain connectomes.",
+      "filename": "connectomics-neuron-reconstruction-cost-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "cost",
+        "connectomics",
+        "compact"
+      ]
+    },
+    {
+      "id": "sim-heatmap-compact",
+      "title": "Simulation Capabilities (Compact)",
+      "description": "Heatmap of simulation capabilities across 10 dimensions (connectivity, plasticity, behavior, learning, etc.) for key neural simulations from the literature.",
+      "filename": "neural-simulation-capabilities-heatmap-compact",
+      "path": "figures/generated",
+      "organism": [
+        "all"
+      ],
+      "type": [
+        "simulation",
+        "heatmap",
+        "compact"
+      ]
+    },
+    {
       "id": "scanned-brain-tissue",
       "title": "Scanned Brain Tissue",
       "description": "Progress in scanning and reconstructing brain tissue at various resolutions.",
@@ -607,6 +671,10 @@
     {
       "id": "anatomy",
       "label": "Anatomy"
+    },
+    {
+      "id": "compact",
+      "label": "Compact (1-Pager)"
     }
   ],
   "license": {
